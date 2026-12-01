@@ -1,6 +1,12 @@
+"""Дополнение и удаление дополнения PKCS#7 для блочных режимов AES.
+"""
+
 BLOCK_SIZE = 16
 
 def pad(data: bytes, block_size: int = BLOCK_SIZE) -> bytes:
+    """Дополняет data до кратности block_size по PKCS#7, включая полный блок для уже
+    выровненных данных. Допустимый размер блока — 1–255 байт; иначе ValueError.
+    """
     if block_size < 1 or block_size > 255:
         raise ValueError("Размер блока должен быть от 1 до 255 байт.")
 
@@ -12,6 +18,14 @@ def pad(data: bytes, block_size: int = BLOCK_SIZE) -> bytes:
 
 
 def unpad(data: bytes, block_size: int = BLOCK_SIZE) -> bytes:
+    """Проверяет и удаляет дополнение PKCS#7 из data. Используйте тот же допустимый
+    block_size, что при дополнении. Пустые, невыровненные данные и неверные байты
+    дополнения вызывают ValueError.
+    """
+    if block_size < 1 or block_size > 255:
+        raise ValueError(
+            "Размер блока должен быть от 1 до 255 байт."
+        )
     if not data:
         raise ValueError("Невозможно удалить padding из пустых данных.")
 

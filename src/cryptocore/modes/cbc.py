@@ -1,3 +1,7 @@
+"""Режим AES-128 CBC с цепочкой блоков и дополнением PKCS#7. Сам по себе не аутентифицирует
+данные.
+"""
+
 from Crypto.Cipher import AES
 
 from ..padding import pad, unpad
@@ -8,6 +12,9 @@ BLOCK_SIZE = 16
 
 
 def xor_bytes(first: bytes, second: bytes) -> bytes:
+    """Возвращает побайтовое исключающее ИЛИ двух последовательностей одинаковой длины; при
+    различной длине вызывает ValueError.
+    """
     if len(first) != len(second):
         raise ValueError(
             "Для операции XOR длины блоков должны совпадать."
@@ -20,6 +27,8 @@ def xor_bytes(first: bytes, second: bytes) -> bytes:
 
 
 def validate_iv(iv: bytes) -> None:
+    """Проверяет, что IV содержит ровно 16 байт; иначе вызывает ValueError.
+    """
     if len(iv) != BLOCK_SIZE:
         raise ValueError(
             "IV должен иметь длину ровно 16 байт."
@@ -31,6 +40,9 @@ def encrypt_cbc(
     key: bytes,
     iv: bytes
 ) -> bytes:
+    """Шифрует data в CBC с PKCS#7, используя 16-байтовый ключ и IV. Возвращает шифротекст
+    без IV. Для каждого шифрования необходим свежий непредсказуемый IV.
+    """
     validate_key(key)
     validate_iv(iv)
 
@@ -82,6 +94,10 @@ def decrypt_cbc(
     key: bytes,
     iv: bytes
 ) -> bytes:
+    """Расшифровывает CBC с переданными 16-байтовыми key и iv, проверяет и удаляет PKCS#7.
+    При неверных размерах или дополнении вызывает ValueError. Не проверяет подлинность
+    данных.
+    """
     validate_key(key)
     validate_iv(iv)
 

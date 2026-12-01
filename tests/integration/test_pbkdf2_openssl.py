@@ -1,3 +1,4 @@
+import pytest
 import shutil
 import subprocess
 
@@ -36,9 +37,8 @@ def _get_openssl_command():
                 "openssl",
             ]
 
-    raise RuntimeError(
-        "OpenSSL не найден ни в Windows, "
-        "ни в WSL."
+    pytest.skip(
+        "OpenSSL не найден ни в Windows, ни в WSL."
     )
 
 

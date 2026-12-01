@@ -1,3 +1,8 @@
+"""Учебная композиция Encrypt-then-MAC: AES-128-CTR и HMAC-SHA256 с разделением ключей.
+Формат MAC использует конкатенацию IV, шифротекста и AAD без кодирования границ; это
+ограничение требует учёта при использовании.
+"""
+
 from secrets import compare_digest
 
 from cryptocore.csprng import generate_random_bytes
@@ -23,13 +28,16 @@ MAC_KEY_LABEL = (
 class EncryptThenMACAuthenticationError(
     ValueError
 ):
-    """Ошибка аутентификации Encrypt-then-MAC."""
+    """Ошибка аутентификации Encrypt-then-MAC; открытый текст не возвращается."""
 
 
 def _to_bytes(
     value,
     name: str,
 ) -> bytes:
+    """Преобразует bytes, bytearray или memoryview в bytes; для иных типов вызывает
+    TypeError.
+    """
     if not isinstance(
         value,
         (
@@ -49,14 +57,9 @@ def _to_bytes(
 def derive_keys(
     master_key: bytes,
 ) -> tuple[bytes, bytes]:
-    """
-    Разделяет master key на:
-
-    K_e — AES-128 encryption key;
-    K_m — HMAC-SHA256 key.
-
-    Используется domain-separated
-    HMAC-SHA256.
+    """Получает из непустого master_key два ключа с разными HMAC-метками: 16 байт для
+    AES и 32 байта для MAC. Возвращает (encryption_key, mac_key). Пустой ключ
+    вызывает ValueError; неверный тип — TypeError.
     """
 
     master_key = _to_bytes(
@@ -109,6 +112,9 @@ def compute_tag(
     authenticated_ciphertext: bytes,
     aad: bytes,
 ) -> bytes:
+    """Вычисляет 32-байтовый HMAC-SHA256 от authenticated_ciphertext || aad с ключом
+    mac_key. Границы этих двух полей отдельно не кодируются.
+    """
     mac = HMACSHA256(
         mac_key
     )
@@ -132,18 +138,9 @@ def encrypt_then_mac(
     master_key: bytes,
     aad: bytes = b"",
 ) -> bytes:
-    """
-    Encrypt-then-MAC:
-
-    C = IV || AES-CTR(K_e, P)
-
-    T = HMAC-SHA256(
-        K_m,
-        C || AAD
-    )
-
-    Output:
-        IV || ciphertext || tag
+    """Шифрует plaintext в CTR со случайным 16-байтовым IV и раздельными рабочими
+    ключами, затем вычисляет HMAC от IV || ciphertext || aad. Возвращает IV ||
+    ciphertext || tag (32 байта). AAD не шифруется.
     """
 
     plaintext = _to_bytes(
@@ -194,11 +191,9 @@ def decrypt_then_verify(
     master_key: bytes,
     aad: bytes = b"",
 ) -> bytes:
-    """
-    Сначала проверяет MAC.
-
-    Только после успешной проверки
-    выполняет AES-CTR decryption.
+    """Разбирает IV || ciphertext || tag и проверяет HMAC с исходным AAD через
+    compare_digest до вызова AES-CTR. При слишком коротких данных или несовпадении
+    тега вызывает EncryptThenMACAuthenticationError; иначе возвращает plaintext.
     """
 
     data = _to_bytes(

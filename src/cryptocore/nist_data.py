@@ -1,3 +1,6 @@
+"""Создание двоичных выборок CSPRNG для внешнего статистического тестирования.
+"""
+
 from pathlib import Path
 
 from .csprng import generate_random_bytes
@@ -12,6 +15,10 @@ def generate_nist_test_file(
     output_file: Path = DEFAULT_OUTPUT_FILE,
     total_size: int = DEFAULT_TOTAL_SIZE,
 ) -> int:
+    """Записывает total_size случайных байтов в output_file порциями до CHUNK_SIZE.
+    Возвращает количество записанных байтов; неположительный размер вызывает ValueError.
+    Сам файл не является результатом статистических тестов NIST.
+    """
     if total_size <= 0:
         raise ValueError(
             "Размер тестового файла должен "

@@ -1,3 +1,6 @@
+"""Режим AES-128 OFB с обратной связью по выходу AES; не обеспечивает аутентификацию.
+"""
+
 from Crypto.Cipher import AES
 
 from .cbc import xor_bytes, validate_iv
@@ -8,6 +11,10 @@ BLOCK_SIZE = 16
 
 
 def process_ofb(data: bytes, key: bytes, iv: bytes) -> bytes:
+    """Объединяет data с потоком AES-OFB через XOR; используется при шифровании и
+    расшифровании. Ключ и IV должны иметь длину 16 байт; повторное использование пары
+    key/iv для шифрования недопустимо.
+    """
     validate_key(key)
     validate_iv(iv)
 
@@ -37,10 +44,14 @@ def process_ofb(data: bytes, key: bytes, iv: bytes) -> bytes:
 
 
 def encrypt_ofb(data: bytes, key: bytes, iv: bytes) -> bytes:
-    """ Шифрует данные в режиме AES-128 OFB. """
+    """Шифрует data в AES-128 OFB с 16-байтовыми key и iv. Возвращает шифротекст той же
+    длины. Не повторяйте IV с тем же ключом.
+    """
     return process_ofb(data, key, iv)
 
 
 def decrypt_ofb(data: bytes, key: bytes, iv: bytes) -> bytes:
-    """ Расшифровывает данные в режиме AES-128 OFB. """
+    """Расшифровывает data в AES-128 OFB с исходными key и iv; возвращает открытый текст
+    без проверки подлинности.
+    """
     return process_ofb(data, key, iv)

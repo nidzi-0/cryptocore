@@ -1,4 +1,8 @@
-from functools import lru_cache
+"""AES-GCM: счётчиковое шифрование и аутентификация GHASH по NIST SP 800-38D. Учебная
+реализация; не гарантирует защиту от побочных каналов.
+"""
+
+from functools import lru_cache, wraps
 from secrets import compare_digest
 
 from Crypto.Cipher import AES
@@ -18,13 +22,16 @@ COUNTER_MODULUS = 1 << 32
 
 
 class AuthenticationError(ValueError):
-    """Ошибка аутентификации AES-GCM."""
+    """Ошибка проверки тега AES-GCM: открытый текст при такой ошибке не возвращается."""
 
 
 def _to_bytes(
     value,
     name: str,
 ) -> bytes:
+    """Преобразует bytes, bytearray или memoryview в bytes; для остальных типов вызывает
+    TypeError с именем параметра.
+    """
     if not isinstance(
         value,
         (
@@ -45,6 +52,9 @@ def xor_bytes(
     first: bytes,
     second: bytes,
 ) -> bytes:
+    """Возвращает побайтовый XOR двух последовательностей одинаковой длины; при
+    различной длине вызывает ValueError.
+    """
     if len(first) != len(second):
         raise ValueError(
             "Для XOR длины блоков "
@@ -64,6 +74,9 @@ def gf_multiply(
 ) -> int:
 
 
+    """Вычисляет произведение двух 128-битных целых чисел в GF(2^128) по правилам GHASH.
+    Неверные типы вызывают TypeError, выход за диапазон — ValueError.
+    """
     if not isinstance(
         x,
         int,
@@ -125,6 +138,10 @@ def _build_gf_multiplication_table(
     multiplier: int,
 ) -> tuple[tuple[int, ...], ...]:
 
+    """Строит таблицу произведений 32 четырёхбитных позиций на multiplier. Кеш
+    удерживает до 128 таблиц, включая материал, зависящий от ключа. Неверный тип или
+    диапазон вызывает TypeError или ValueError.
+    """
     if not isinstance(
         multiplier,
         int,
@@ -177,6 +194,10 @@ def gf_multiply_precomputed(
     y: int,
 ) -> int:
 
+    """Вычисляет произведение x и y в GF(2^128) с помощью кешированной таблицы. Оба
+    аргумента — целые числа от 0 до 2^128-1. Не гарантирует постоянное время
+    выполнения.
+    """
     if not isinstance(
         x,
         int,
@@ -242,6 +263,9 @@ def _ghash_blocks(
 ) -> int:
 
 
+    """Обновляет целочисленное состояние GHASH для data, дополняя последний неполный
+    16-байтовый блок нулями. Возвращает новое состояние.
+    """
     for offset in range(
         0,
         len(data),
@@ -274,6 +298,20 @@ def _ghash_blocks(
 
     return state
 
+def _clear_ghash_cache_after(function):
+    """Очищает кеш GHASH после завершения операции."""
+
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+        """Выполняет операцию с обязательной очисткой кеша."""
+        try:
+            return function(*args, **kwargs)
+        finally:
+            _build_gf_multiplication_table.cache_clear()
+
+    return wrapper
+
+@_clear_ghash_cache_after
 
 def ghash(
     hash_subkey: bytes,
@@ -282,6 +320,10 @@ def ghash(
 ) -> bytes:
 
 
+    """Вычисляет 16-байтовый GHASH для AAD и шифротекста с 16-байтовым hash_subkey,
+    включая блок их битовых длин. Неверные типы вызывают TypeError, неверный размер
+    или превышение допустимой длины — ValueError.
+    """
     hash_subkey = _to_bytes(
         hash_subkey,
         "Hash subkey",
@@ -368,6 +410,9 @@ def increment_counter32(
     counter: bytes,
 ) -> bytes:
 
+    """Увеличивает младшие 32 бита 16-байтового счётчика по модулю 2^32, сохраняя первые
+    12 байт. При неправильном типе или длине вызывает TypeError или ValueError.
+    """
     counter = _to_bytes(
         counter,
         "Counter",
@@ -406,6 +451,10 @@ def _gctr(
 ) -> bytes:
 
 
+    """Применяет AES к последовательности счётчиков и выполняет XOR с data, включая
+    неполный блок. Возвращает данные той же длины. Отклоняет число блоков, не меньшее
+    2^32.
+    """
     data = _to_bytes(
         data,
         "Data",
@@ -420,7 +469,7 @@ def _gctr(
         - 1
     ) // BLOCK_SIZE
 
-    if block_count >= COUNTER_MODULUS:
+    if block_count > COUNTER_MODULUS - 2:
         raise ValueError(
             "Слишком большой объём "
             "данных для GCM counter."
@@ -469,6 +518,9 @@ def _derive_j0(
     nonce: bytes,
 ) -> bytes:
 
+    """Формирует начальный блок J0 из nonce: для 12 байт добавляет 32-битную единицу,
+    иначе применяет GHASH. Пустой nonce вызывает ValueError.
+    """
     nonce = _to_bytes(
         nonce,
         "Nonce",
@@ -494,11 +546,19 @@ def _derive_j0(
 
 class GCM:
 
+    """Объект AES-128-GCM с заданными key и nonce, 16-байтовым тегом и поддержкой AAD.
+    Для каждого нового сообщения нужен уникальный nonce при данном ключе; повторный
+    вызов encrypt с тем же объектом небезопасен.
+    """
     def __init__(
         self,
         key: bytes,
         nonce: bytes,
     ):
+        """Проверяет 16-байтовый ключ и непустой nonce, вычисляет подключ GHASH и J0.
+        Рекомендуемая длина nonce — 12 байт. Неверные параметры вызывают TypeError
+        или ValueError.
+        """
         key = _to_bytes(
             key,
             "Key",
@@ -533,12 +593,6 @@ class GCM:
             )
         )
 
-        _build_gf_multiplication_table(
-            int.from_bytes(
-                self._hash_subkey,
-                byteorder="big",
-            )
-        )
 
         self._j0 = _derive_j0(
             self._hash_subkey,
@@ -550,6 +604,7 @@ class GCM:
         aad: bytes,
         ciphertext: bytes,
     ) -> bytes:
+        """Вычисляет 16-байтовый тег как XOR AES(J0) и GHASH от AAD и шифротекста."""
         authentication_data = ghash(
             self._hash_subkey,
             aad,
@@ -572,6 +627,10 @@ class GCM:
         plaintext: bytes,
         aad: bytes = b"",
     ) -> tuple[bytes, bytes]:
+        """Шифрует plaintext, аутентифицирует aad и возвращает пару (ciphertext, tag).
+        AAD не шифруется. Не используйте повторно пару ключ/nonce для нового
+        сообщения.
+        """
         plaintext = _to_bytes(
             plaintext,
             "Plaintext",
@@ -610,6 +669,10 @@ class GCM:
         tag: bytes,
         aad: bytes = b"",
     ) -> bytes:
+        """Проверяет 16-байтовый tag через compare_digest до вычисления открытого
+        текста. Возвращает plaintext только при совпадении; иначе вызывает
+        AuthenticationError. Для проверки требуется исходный AAD.
+        """
         ciphertext = _to_bytes(
             ciphertext,
             "Ciphertext",
@@ -667,6 +730,9 @@ def encrypt_gcm(
     nonce: bytes,
     aad: bytes = b"",
 ) -> tuple[bytes, bytes]:
+    """Шифрует data с 16-байтовым ключом, непустым уникальным nonce и необязательным
+    AAD. Возвращает (ciphertext, tag); nonce в результат не включён.
+    """
     gcm = GCM(
         key,
         nonce,
@@ -685,6 +751,10 @@ def decrypt_gcm(
     nonce: bytes,
     aad: bytes = b"",
 ) -> bytes:
+    """Проверяет tag для data, key, nonce и aad, затем возвращает открытый текст. При
+    неверном теге вызывает AuthenticationError; при неверных параметрах — TypeError
+    или ValueError.
+    """
     gcm = GCM(
         key,
         nonce,

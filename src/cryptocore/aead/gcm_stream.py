@@ -1,3 +1,7 @@
+"""AES-GCM с потоковым чтением AAD. AAD читается порциями, но открытый текст и
+шифротекст обрабатываются целиком в памяти.
+"""
+
 from secrets import compare_digest
 
 from Crypto.Cipher import AES
@@ -13,6 +17,7 @@ from cryptocore.modes.gcm import (
     gf_multiply_precomputed,
     increment_counter32,
     xor_bytes,
+    _clear_ghash_cache_after,
 )
 
 
@@ -25,6 +30,9 @@ def _process_full_blocks(
     data: bytes,
 ) -> int:
 
+    """Обновляет GHASH для целого числа 16-байтовых блоков data. Возвращает новое
+    состояние; при некратной длине вызывает ValueError.
+    """
     if len(data) % BLOCK_SIZE != 0:
         raise ValueError(
             "Размер блока GHASH должен "
@@ -60,6 +68,9 @@ def _finish_partial_block(
     pending: bytes,
 ) -> int:
 
+    """Дополняет остаток pending длиной менее 16 байт нулями и обновляет GHASH; при
+    пустом остатке сохраняет состояние.
+    """
     if not pending:
         return state
 
@@ -78,7 +89,7 @@ def _finish_partial_block(
         padded,
     )
 
-
+@_clear_ghash_cache_after
 def ghash_aad_stream(
     hash_subkey: bytes,
     aad_stream,
@@ -86,6 +97,11 @@ def ghash_aad_stream(
     chunk_size: int = DEFAULT_CHUNK_SIZE,
 ) -> bytes:
 
+    """Вычисляет 16-байтовый GHASH из hash_subkey (16 байт), бинарного потока AAD и
+    ciphertext типа bytes. Читает поток до EOF порциями chunk_size (по умолчанию 8192
+    байта), учитывает битовые длины. Неверные типы или размеры вызывают TypeError или
+    ValueError.
+    """
     if not isinstance(
         hash_subkey,
         bytes,
@@ -271,11 +287,19 @@ def ghash_aad_stream(
 
 class GCMStreamingAAD:
 
+    """AES-128-GCM с потоковым AAD и 16-байтовым тегом. Для нового шифрования требуется
+    новый nonce при данном ключе. Перед повторной проверкой AAD нужен поток с
+    исходной позиции.
+    """
     def __init__(
         self,
         key: bytes,
         nonce: bytes,
     ):
+        """Инициализирует AES-128, подключ GHASH и J0 с 16-байтовым ключом и непустым
+        nonce типа bytes. Рекомендуемый nonce — 12 байт; неверные параметры вызывают
+        TypeError или ValueError.
+        """
         validate_key(
             key
         )
@@ -308,12 +332,6 @@ class GCMStreamingAAD:
             )
         )
 
-        _build_gf_multiplication_table(
-            int.from_bytes(
-                self._hash_subkey,
-                byteorder="big",
-            )
-        )
 
         self._j0 = _derive_j0(
             self._hash_subkey,
@@ -326,6 +344,9 @@ class GCMStreamingAAD:
         ciphertext: bytes,
         chunk_size: int,
     ) -> bytes:
+        """Вычисляет тег из GHASH с потоковым AAD и AES(J0), потребляя AAD до конца
+        потока.
+        """
         authentication_data = (
             ghash_aad_stream(
                 self._hash_subkey,
@@ -352,6 +373,10 @@ class GCMStreamingAAD:
         aad_stream,
         chunk_size: int = DEFAULT_CHUNK_SIZE,
     ) -> tuple[bytes, bytes]:
+        """Шифрует plaintext типа bytes, читает aad_stream порциями chunk_size и
+        возвращает (ciphertext, tag). Потоковое чтение относится только к AAD. Не
+        повторяйте пару ключ/nonce.
+        """
         if not isinstance(
             plaintext,
             bytes,
@@ -390,6 +415,10 @@ class GCMStreamingAAD:
         aad_stream,
         chunk_size: int = DEFAULT_CHUNK_SIZE,
     ) -> bytes:
+        """Проверяет тег длиной 16 байт с помощью compare_digest, читая исходный AAD из
+        потока, затем расшифровывает ciphertext. Несовпадение или неверная длина тега
+        вызывает AuthenticationError; неверный тип ciphertext или tag — TypeError.
+        """
         if not isinstance(
             ciphertext,
             bytes,

@@ -2,7 +2,7 @@
 
 CryptoCore — учебное консольное приложение на Python для выполнения криптографических операций с файлами.
 
-Проект последовательно развивается по Sprint 1–7 и включает:
+Проект последовательно развивается по Sprint 1–8 и включает:
 
 - AES-128 ECB;
 - AES-128 CBC;
@@ -45,8 +45,8 @@ https://github.com/nidzi-0/cryptocore
 Для запуска проекта требуется:
 
 - Python 3.10 или новее;
-- PyCryptodome;
-- pytest;
+- PyCryptodome 3.23.0;
+- pytest 9.1.1, pytest-cov 7.1.0 и coverage 7.18.0 — для тестирования;
 - OpenSSL — для части interoperability-проверок;
 - WSL/Linux — для некоторых memory-limited и interoperability-тестов;
 - NIST Statistical Test Suite 2.1.2 — для статистической проверки CSPRNG.
@@ -554,7 +554,7 @@ CryptoCore генерирует случайный AES-128 ключ:
 Файл:
 
 ```text
-tests/test_sprint3_auto_key_e2e.py
+tests/integration/test_sprint3_auto_key_e2e.py
 ```
 
 Проверяется полный сценарий:
@@ -603,7 +603,7 @@ original == restored
 Файл:
 
 ```text
-tests/test_csprng.py
+tests/unit/test_csprng.py
 ```
 
 Проверяются:
@@ -784,7 +784,7 @@ SHA3_256Monte.rsp
 Автоматические проверки:
 
 ```text
-tests/test_nist_hash_vectors.py
+tests/unit/test_nist_hash_vectors.py
 ```
 
 и:
@@ -826,7 +826,7 @@ sha3sum -a 256
 Тест:
 
 ```text
-tests/test_hash_avalanche.py
+tests/unit/test_hash_avalanche.py
 ```
 
 Изменяется один бит входного сообщения, после чего сравниваются 256-битные digest.
@@ -859,7 +859,7 @@ scripts/hash_large_file_test.py
 Автоматический streaming test:
 
 ```text
-tests/test_large_hash_streaming.py
+tests/integration/test_large_hash_streaming.py
 ```
 
 проверяет обработку логического объёма >1 GiB без загрузки всего входа в память.
@@ -1001,7 +1001,7 @@ secrets.compare_digest()
 Файл:
 
 ```text
-tests/test_hmac_vectors.py
+tests/unit/test_hmac_vectors.py
 ```
 
 Проверяются:
@@ -1413,7 +1413,7 @@ plaintext не выдаётся до успешной authentication
 Файл:
 
 ```text
-tests/test_gcm.py
+tests/unit/test_gcm.py
 ```
 
 Проверяются AES-GCM known-answer examples.
@@ -1438,7 +1438,7 @@ tests/test_gcm.py
 Файл:
 
 ```text
-tests/test_gcm_cli.py
+tests/integration/test_gcm_cli.py
 ```
 
 Проверяется:
@@ -1458,7 +1458,7 @@ tests/test_gcm_cli.py
 Файл:
 
 ```text
-tests/test_gcm_security.py
+tests/integration/test_gcm_security.py
 ```
 
 Проверяются:
@@ -1507,7 +1507,7 @@ AAD не требуется полностью загружать в опера�
 Тесты:
 
 ```text
-tests/test_gcm_streaming_aad.py
+tests/integration/test_gcm_streaming_aad.py
 ```
 
 Проверяется:
@@ -1647,7 +1647,7 @@ AES-CTR decryption
 Файл:
 
 ```text
-tests/test_encrypt_then_mac.py
+tests/integration/test_encrypt_then_mac.py
 ```
 
 Проверяются:
@@ -1856,7 +1856,7 @@ cryptocore derive --password "MyPassword"
 Автоматический тест:
 
 ```text
-tests/test_derive_cli.py
+tests/integration/test_derive_cli.py
 ```
 
 проверяет:
@@ -1993,7 +1993,7 @@ K_encryption != K_authentication
 Файл:
 
 ```text
-tests/test_pbkdf2.py
+tests/unit/test_pbkdf2.py
 ```
 
 Проверяются известные PBKDF2-HMAC-SHA256 значения.
@@ -2031,7 +2031,7 @@ a86548c92ccc35480805987cb70be17b
 Файл:
 
 ```text
-tests/test_pbkdf2_openssl.py
+tests/integration/test_pbkdf2_openssl.py
 ```
 
 Результат CryptoCore сравнивается с независимой реализацией:
@@ -2071,7 +2071,7 @@ SHA-256
 Файл:
 
 ```text
-tests/test_pbkdf2_performance.py
+tests/integration/test_pbkdf2_performance.py
 ```
 
 На тестовой системе:
@@ -2086,6 +2086,7 @@ Python 3.11.9
 ```text
 10 000 iterations  ≈ 7.2 s
 100 000 iterations ≈ 70 s
+1 000 000 iterations = 706.108 s (Sprint 8)
 ```
 
 Тест на:
@@ -2113,7 +2114,7 @@ pytest -v -m "not slow"
 Отдельный запуск slow-теста:
 
 ```powershell
-pytest .\tests\test_pbkdf2_performance.py -v -s -m slow
+pytest .\tests\integration\test_pbkdf2_performance.py -v -s -m slow
 ```
 
 ---
@@ -2140,84 +2141,27 @@ PBKDF2 не заменяет необходимость использовани
 
 # Автоматические тесты
 
-Основные тестовые файлы:
+Тесты разделены на `tests/unit/`, `tests/integration/` и `tests/vectors/`.
 
-```text
-tests/test_cbc.py
-tests/test_cfb.py
-tests/test_cli.py
-tests/test_csprng.py
-tests/test_ctr.py
-
-tests/test_derive_cli.py
-
-tests/test_digest.py
-tests/test_digest_cli.py
-tests/test_ecb.py
-
-tests/test_encrypt_then_mac.py
-
-tests/test_gcm.py
-tests/test_gcm_cli.py
-tests/test_gcm_security.py
-tests/test_gcm_streaming_aad.py
-
-tests/test_hash_avalanche.py
-
-tests/test_hmac_cli.py
-tests/test_hmac_vectors.py
-
-tests/test_iv.py
-
-tests/test_kdf_hierarchy.py
-
-tests/test_large_hash_streaming.py
-tests/test_modes_integration.py
-tests/test_nist_data.py
-tests/test_nist_hash_vectors.py
-
-tests/test_ofb.py
-tests/test_padding.py
-
-tests/test_pbkdf2.py
-tests/test_pbkdf2_openssl.py
-tests/test_pbkdf2_performance.py
-
-tests/test_sha256.py
-tests/test_sha3_256.py
-tests/test_sprint3_auto_key_e2e.py
-```
-
-Обычный запуск без долгих тестов:
+Полный набор, включая медленный PBKDF2:
 
 ```powershell
-pytest -v -m "not slow"
+python tests/run_tests.py
 ```
 
-Текущий результат:
-
-```text
-272 passed
-1 deselected
-0 failed
-```
-
-Slow-тест запускается отдельно:
+Быстрый набор без теста с маркером `slow`:
 
 ```powershell
-pytest -v -m slow
+python tests/run_tests.py --fast
 ```
 
-В `pyproject.toml`:
+Покрытие операторов и ветвлений:
 
-```toml
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-
-markers = [
-    "slow: долгие тесты производительности",
-]
+```powershell
+python -m pytest --cov=cryptocore --cov-branch --cov-report=term-missing -m "not slow"
 ```
+
+Промежуточный общий результат Sprint 8: 385 passed, 1 deselected, 94% покрытия с учётом ветвлений. После этого добавлены дополнительные проверки. Итоговый общий результат будет внесён после финального прогона.
 
 ---
 
@@ -2225,110 +2169,30 @@ markers = [
 
 ```text
 cryptocore/
-|
-|-- src/
-|   `-- cryptocore/
-|       |-- __init__.py
-|       |-- __main__.py
-|       |-- main.py
-|       |-- cli_parser.py
-|       |-- csprng.py
-|       |-- derive.py
-|       |-- digest.py
-|       |-- digest_cli.py
-|       |-- file_io.py
-|       |-- iv.py
-|       |-- nist_data.py
-|       |-- padding.py
-|       |
-|       |-- aead/
-|       |   |-- __init__.py
-|       |   |-- encrypt_then_mac.py
-|       |   `-- gcm_stream.py
-|       |
-|       |-- hash/
-|       |   |-- __init__.py
-|       |   |-- sha256.py
-|       |   `-- sha3_256.py
-|       |
-|       |-- kdf/
-|       |   |-- __init__.py
-|       |   |-- hkdf.py
-|       |   `-- pbkdf2.py
-|       |
-|       |-- mac/
-|       |   |-- __init__.py
-|       |   `-- hmac.py
-|       |
-|       `-- modes/
-|           |-- __init__.py
-|           |-- cbc.py
-|           |-- cfb.py
-|           |-- ctr.py
-|           |-- ecb.py
-|           |-- gcm.py
-|           `-- ofb.py
-|
-|-- tests/
-|   |
-|   |-- vectors/
-|   |   `-- nist/
-|   |       |-- SHA256ShortMsg.rsp
-|   |       |-- SHA256LongMsg.rsp
-|   |       |-- SHA256Monte.rsp
-|   |       |-- SHA3_256ShortMsg.rsp
-|   |       |-- SHA3_256LongMsg.rsp
-|   |       `-- SHA3_256Monte.rsp
-|   |
-|   |-- test_cbc.py
-|   |-- test_cfb.py
-|   |-- test_cli.py
-|   |-- test_csprng.py
-|   |-- test_ctr.py
-|   |-- test_derive_cli.py
-|   |-- test_digest.py
-|   |-- test_digest_cli.py
-|   |-- test_ecb.py
-|   |-- test_encrypt_then_mac.py
-|   |-- test_gcm.py
-|   |-- test_gcm_cli.py
-|   |-- test_gcm_security.py
-|   |-- test_gcm_streaming_aad.py
-|   |-- test_hash_avalanche.py
-|   |-- test_hmac_cli.py
-|   |-- test_hmac_vectors.py
-|   |-- test_iv.py
-|   |-- test_kdf_hierarchy.py
-|   |-- test_large_hash_streaming.py
-|   |-- test_modes_integration.py
-|   |-- test_nist_data.py
-|   |-- test_nist_hash_vectors.py
-|   |-- test_ofb.py
-|   |-- test_padding.py
-|   |-- test_pbkdf2.py
-|   |-- test_pbkdf2_openssl.py
-|   |-- test_pbkdf2_performance.py
-|   |-- test_sha256.py
-|   |-- test_sha3_256.py
-|   `-- test_sprint3_auto_key_e2e.py
-|
-|-- scripts/
-|   |-- gcm_interop_test.py
-|   |-- generate_nist_data.py
-|   |-- hash_interop_test.py
-|   |-- hash_large_file_test.py
-|   |-- hmac_huge_streaming_test.py
-|   |-- hmac_large_file_test.py
-|   |-- hmac_memory_limited_test.py
-|   |-- nist_hash_monte_test.py
-|   |-- openssl_interop_test.py
-|   `-- round_trip_test.py
-|
-|-- .gitignore
-|-- plaintext.txt
-|-- pyproject.toml
-|-- README.md
-`-- requirements.txt
+├── src/cryptocore/
+│   ├── aead/
+│   ├── hash/
+│   ├── kdf/
+│   ├── mac/
+│   ├── modes/
+│   └── модули CLI, CSPRNG, IV, PKCS#7 и файлового ввода-вывода
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   ├── vectors/nist/
+│   └── run_tests.py
+├── scripts/
+├── docs/
+│   ├── API.md
+│   ├── USERGUIDE.md
+│   ├── DEVELOPMENT.md
+│   └── PERFORMANCE.md
+├── README.md
+├── CHANGELOG.md
+├── CONTRIBUTING.md
+├── SECURITY.md
+├── pyproject.toml
+└── requirements.txt
 ```
 
 ---
@@ -2410,13 +2274,13 @@ python .\scripts\gcm_interop_test.py
 PBKDF2/OpenSSL:
 
 ```powershell
-pytest .\tests\test_pbkdf2_openssl.py -v
+pytest .\tests\integration\test_pbkdf2_openssl.py -v
 ```
 
 PBKDF2 performance без slow-теста:
 
 ```powershell
-pytest .\tests\test_pbkdf2_performance.py -v -s -m "not slow"
+pytest .\tests\integration\test_pbkdf2_performance.py -v -s -m "not slow"
 ```
 
 ---
@@ -2604,12 +2468,79 @@ Encrypt-then-MAC
 Streaming AAD
 ```
 
-Текущий результат полного обычного набора тестов:
-
-```text
-272 passed
-1 deselected
-0 failed
-```
+Исторический результат Sprint 7: 272 passed, 1 deselected. Промежуточный результат Sprint 8: 385 passed, 1 deselected, 94% покрытия с учётом ветвлений. Итоговый общий прогон Sprint 8 ещё не зафиксирован.
 
 Долгий PBKDF2-тест на 1 000 000 итераций вынесен в отдельный `slow` marker.
+
+---
+
+# Sprint 8 — качество, тестирование и документация
+
+- 30 исходных модулей документированы; инвентаризация 110 публичных определений не выявила пропущенных docstrings, имён API или ссылок в модульных тестах.
+- Расширены негативные, модульные и интеграционные тесты; организованы каталоги и единый test runner.
+- Проверены AES ECB/CBC/CFB/OFB/CTR, SHA-256, SHA3-256, HMAC и PBKDF2 с OpenSSL; GCM — с PyCryptodome (общий AES-примитив, независимая логика режима).
+- Проведены измерения AES, хеширования и PBKDF2; миллион итераций PBKDF2 успешно вычислен за 706,108 с на проверенной системе.
+- Закреплены прямые зависимости и сборочный setuptools 68.2.0.
+- Исправлены проверки PKCS#7 и предельного размера GCM, сокращено хранение ключевого материала GHASH и ссылки на пароль после derive.
+
+## Итоговые результаты тестирования Sprint 8
+
+Обычный набор тестов:
+
+```text
+465 passed
+1 deselected
+0 failed
+Duration: 746.80 s
+```
+
+Отдельный slow-тест PBKDF2:
+
+```text
+1 passed
+465 deselected
+0 failed
+PBKDF2-SHA256: 1,000,000 iterations
+Execution time: 778.999 s
+```
+
+Суммарные результаты:
+
+- Всего тестов: 466.
+- Успешно пройдено: 466.
+- Ошибок: 0.
+- Покрытие кода с учётом ветвлений: 95%.
+- Исходных модулей Python: 30.
+- Документированных публичных определений: 110.
+- Отсутствующих docstrings: 0.
+- Новых тестов в Sprint 8: 193.
+
+Среда тестирования:
+
+- Windows;
+- Python 3.11.9;
+- PyCryptodome 3.23.0;
+- pytest 9.1.1;
+- pytest-cov 7.1.0;
+- coverage 7.18.0.
+
+Все автоматические тесты успешно пройдены. CryptoCore является учебной криптографической реализацией. Известные ограничения безопасности описаны в SECURITY.md.
+## Документация
+
+- [API](docs/API.md)
+- [Руководство пользователя](docs/USERGUIDE.md)
+- [Руководство разработчика](docs/DEVELOPMENT.md)
+- [Производительность](docs/PERFORMANCE.md)
+- [Журнал изменений](CHANGELOG.md)
+- [Правила участия в разработке](CONTRIBUTING.md)
+- [Безопасность и ограничения](SECURITY.md)
+
+## Ограничения безопасности
+
+CryptoCore — учебный проект, не прошедший независимый криптографический аудит. Не используйте его для реальных секретов. ECB предназначен только для обучения и тестов; CBC, CFB, OFB и CTR сами по себе не обеспечивают целостность. Для демонстрации аутентифицированного шифрования предпочтителен GCM; не повторяйте nonce с одним ключом. EtM сохраняет формулу Sprint 6, поэтому при переменных границах ciphertext и AAD не обеспечивает однозначное кодирование полей. `openssl enc` не поддерживает GCM; прямое сравнение GCM с OpenSSL в автоматическом наборе не подтверждено.
+
+Сгенерированные и производные ключи выводятся по требованиям предыдущих спринтов. Не передавайте реальные секреты через CLI и не сохраняйте их в общедоступных логах. Python не гарантирует физическое обнуление секретных объектов. Реализация на Python не гарантирует постоянное время всех внутренних операций. Потоковое хеширование и AAD не означают потоковое шифрование всего файла.
+
+Для PBKDF2 используйте случайную соль не менее 16 байт и сильный пароль. Значение 100 000 итераций сохранено как учебный default, а 1–10 000 — только для тестов; выбор параметров для реальных систем требует актуальных рекомендаций и измерений на целевой платформе. Контекстное получение ключей из `hkdf.py` не является стандартным RFC 5869 HKDF.
+
+Итоговый общий результат Sprint 8: ожидает финального прогона.

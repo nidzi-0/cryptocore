@@ -1,7 +1,14 @@
+"""Аргументы командной строки AES и проверка совместимости параметров режима, ключа, IV,
+nonce и AAD.
+"""
+
 import argparse
 
 
 def create_parser() -> argparse.ArgumentParser:
+    """Создаёт ArgumentParser для AES-128 в режимах ECB, CBC, CFB, OFB, CTR и GCM; не
+    читает аргументы.
+    """
     parser = argparse.ArgumentParser(
         prog="cryptocore",
         description=(
@@ -114,6 +121,9 @@ def create_parser() -> argparse.ArgumentParser:
 def parse_key(
     key_string: str,
 ) -> bytes:
+    """Преобразует шестнадцатеричную строку в 16-байтовый AES-128 ключ. Некорректный hex
+    или длина вызывают ValueError.
+    """
     try:
         key = bytes.fromhex(
             key_string
@@ -138,6 +148,9 @@ def parse_key(
 def parse_aad(
     aad_string: str | None,
 ) -> bytes:
+    """Декодирует AAD из hex; при None возвращает пустые bytes. Некорректный hex
+    вызывает ValueError.
+    """
     if aad_string is None:
         return b""
 
@@ -156,6 +169,9 @@ def parse_aad(
 def parse_nonce(
     nonce_string: str,
 ) -> bytes:
+    """Декодирует непустой nonce из hex. Некорректный hex или пустой результат вызывают
+    ValueError; длина не ограничивается 12 байтами.
+    """
     try:
         nonce = bytes.fromhex(
             nonce_string
@@ -176,6 +192,10 @@ def parse_nonce(
 
 
 def get_arguments(argv=None):
+    """Разбирает argv (по умолчанию аргументы процесса) и возвращает Namespace.
+    Проверяет обязательность ключа при расшифровании, ограничения IV, nonce и AAD.
+    При ошибке argparse завершает обработку с SystemExit.
+    """
     parser = create_parser()
 
     args = parser.parse_args(

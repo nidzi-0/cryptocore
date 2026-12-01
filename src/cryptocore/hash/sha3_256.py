@@ -1,3 +1,5 @@
+"""Потоковая реализация SHA3-256 по FIPS 202 на основе перестановки Keccak-f[1600]."""
+
 MASK_64 = 0xFFFFFFFFFFFFFFFF
 
 RATE_BYTES = 136
@@ -45,6 +47,9 @@ def rotate_left(
     value: int,
     amount: int,
 ) -> int:
+    """Циклически сдвигает 64-битное слово value влево на amount бит (от 0 до 64),
+    сохраняя ширину слова.
+    """
     value &= MASK_64
 
     if amount == 0:
@@ -59,6 +64,9 @@ def rotate_left(
 def keccak_f1600(
     state: list[int],
 ) -> list[int]:
+    """Выполняет 24 раунда Keccak-f[1600] над копией состояния из 25 64-битных слов.
+    Возвращает новое состояние; при неверном количестве слов вызывает ValueError.
+    """
     if len(state) != 25:
         raise ValueError(
             "Состояние Keccak-f[1600] "
@@ -153,6 +161,9 @@ def absorb_block(
     state: list[int],
     block: bytes,
 ) -> list[int]:
+    """Выполняет XOR блока из 136 байт с rate-частью копии состояния и применяет
+    Keccak-f[1600]. При неверном размере блока вызывает ValueError.
+    """
     if len(block) != RATE_BYTES:
         raise ValueError(
             "Блок SHA3-256 должен иметь "
@@ -178,7 +189,11 @@ def absorb_block(
 
 
 class SHA3_256:
+    """Потоковый хешер SHA3-256 с rate 136 байт и 32-байтовым результатом. Обычный хеш
+    не обеспечивает аутентификацию с секретным ключом.
+    """
     def __init__(self):
+        """Инициализирует нулевое состояние Keccak из 25 слов и пустой буфер."""
         self._state = [0] * 25
         self._buffer = bytearray()
 
@@ -186,6 +201,9 @@ class SHA3_256:
         self,
         data: bytes | bytearray | memoryview,
     ) -> "SHA3_256":
+        """Добавляет bytes, bytearray или memoryview и поглощает полные блоки по 136
+        байт. Возвращает self; при другом типе вызывает TypeError.
+        """
         if not isinstance(
             data,
             (bytes, bytearray, memoryview),
@@ -212,6 +230,9 @@ class SHA3_256:
         return self
 
     def _final_state(self) -> list[int]:
+        """Применяет суффикс SHA-3 и завершающее дополнение к копии буфера, поглощает
+        финальные блоки и возвращает состояние без изменения исходного объекта.
+        """
         state = self._state.copy()
 
         padded_data = bytearray(
@@ -255,6 +276,9 @@ class SHA3_256:
         return state
 
     def digest(self) -> bytes:
+        """Возвращает первые 32 байта итогового состояния SHA3-256 в порядке
+        little-endian внутри слов, не изменяя накопленные данные.
+        """
         state = self._final_state()
 
         output = bytearray()
@@ -277,6 +301,7 @@ class SHA3_256:
         )
 
     def hexdigest(self) -> str:
+        """Возвращает SHA3-256 накопленных данных в виде 64 шестнадцатеричных символов."""
         return self.digest().hex()
 
     @classmethod
@@ -284,6 +309,9 @@ class SHA3_256:
         cls,
         data: bytes | bytearray | memoryview,
     ) -> str:
+        """Вычисляет SHA3-256 полного байтового сообщения data через новый объект и
+        возвращает hex-строку.
+        """
         sha3 = cls()
         sha3.update(data)
 

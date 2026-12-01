@@ -35,3 +35,8 @@ plaintext.sha256
 
 large_hmac_test.bin
 plaintext.hmac
+
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml

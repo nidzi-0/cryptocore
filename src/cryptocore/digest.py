@@ -1,3 +1,7 @@
+"""Потоковое вычисление SHA-256, SHA3-256 и HMAC-SHA256, проверка HMAC и обработка
+команды dgst.
+"""
+
 import sys
 from pathlib import Path
 from secrets import compare_digest
@@ -19,6 +23,9 @@ HASH_ALGORITHMS = {
 
 
 def create_hasher(algorithm: str):
+    """Создаёт новый объект SHA256 или SHA3_256 по имени sha256 или sha3-256.
+    Неизвестный алгоритм вызывает ValueError.
+    """
     try:
         hasher_class = HASH_ALGORITHMS[
             algorithm
@@ -36,6 +43,10 @@ def create_hasher(algorithm: str):
 def parse_hmac_key(
     key_string: str,
 ) -> bytes:
+    """Декодирует hex-ключ HMAC произвольной длины без пробелов. Нечётная длина или
+    символы вне hex вызывают ValueError; пустой ключ технически принимается, но
+    небезопасен.
+    """
     if len(key_string) % 2 != 0:
         raise ValueError(
             "HMAC-ключ должен содержать "
@@ -64,6 +75,9 @@ def hash_stream(
     stream: BinaryIO,
     algorithm: str,
 ) -> str:
+    """Читает бинарный stream до EOF порциями по 8192 байта и возвращает hex-хеш
+    выбранного алгоритма. Не закрывает поток.
+    """
     hasher = create_hasher(
         algorithm
     )
@@ -87,6 +101,10 @@ def hash_file(
     file_path: str,
     algorithm: str,
 ) -> str:
+    """Открывает файл в бинарном режиме, вычисляет потоковый хеш и возвращает
+    hex-строку. Возможны FileNotFoundError, IsADirectoryError, PermissionError,
+    OSError и ValueError для неизвестного алгоритма.
+    """
     path = Path(
         file_path
     )
@@ -126,6 +144,9 @@ def hmac_stream(
     stream: BinaryIO,
     key: bytes,
 ) -> str:
+    """Читает бинарный stream до EOF порциями по 8192 байта и возвращает hex HMAC-SHA256
+    с ключом key. Не закрывает поток.
+    """
     mac = HMACSHA256(
         key
     )
@@ -149,6 +170,9 @@ def hmac_file(
     file_path: str,
     key: bytes,
 ) -> str:
+    """Вычисляет hex HMAC-SHA256 файла с ключом key, читая его порциями. Ошибки пути и
+    доступа передаются вызывающему коду.
+    """
     path = Path(
         file_path
     )
@@ -188,6 +212,9 @@ def format_digest_result(
     digest_value: str,
     input_file: str,
 ) -> str:
+    """Возвращает строку из digest_value, двух пробелов и имени input_file без
+    завершающего перевода строки.
+    """
     return (
         f"{digest_value}  {input_file}"
     )
@@ -197,6 +224,10 @@ def write_digest_result(
     output_file: str,
     result: str,
 ) -> None:
+    """Записывает result и перевод строки в UTF-8 по указанному пути, создавая
+    недостающие родительские каталоги. Ошибки доступа и записи вызывают
+    соответствующие исключения OSError.
+    """
     path = Path(
         output_file
     )
@@ -239,6 +270,10 @@ def write_digest_result(
 def read_expected_hmac(
     file_path: str,
 ) -> str:
+    """Читает первое поле UTF-8 файла, приводит к нижнему регистру и проверяет наличие
+    ровно 64 hex-символов. Пустое или некорректное значение вызывает ValueError;
+    ошибки чтения передаются вызывающему коду.
+    """
     path = Path(
         file_path
     )
@@ -307,6 +342,9 @@ def verify_hmac(
     computed_hmac: str,
     verify_file: str,
 ) -> bool:
+    """Сравнивает computed_hmac с эталоном из verify_file через compare_digest без учёта
+    регистра hex. Возвращает bool; ошибки чтения или формата эталона не подавляются.
+    """
     expected_hmac = read_expected_hmac(
         verify_file
     )
@@ -318,6 +356,10 @@ def verify_hmac(
 
 
 def digest_main(argv=None) -> int:
+    """Выполняет команду dgst для файла или stdin, выводит хеш либо HMAC, сохраняет
+    результат или проверяет HMAC. Возвращает 0 при успехе и 1 при обработанной ошибке
+    или несовпадении MAC. Неверные аргументы могут вызвать SystemExit.
+    """
     args = get_digest_arguments(
         argv
     )

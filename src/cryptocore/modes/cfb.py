@@ -1,3 +1,6 @@
+"""Режим AES-128 CFB с обратной связью по шифротексту, без дополнения и аутентификации.
+"""
+
 from Crypto.Cipher import AES
 
 from .cbc import xor_bytes, validate_iv
@@ -8,6 +11,9 @@ BLOCK_SIZE = 16
 
 
 def encrypt_cfb(data: bytes, key: bytes, iv: bytes) -> bytes:
+    """Шифрует data произвольной длины в CFB-128 с 16-байтовыми key и iv; возвращает
+    шифротекст той же длины. Для каждого шифрования нужен свежий непредсказуемый IV.
+    """
     validate_key(key)
     validate_iv(iv)
 
@@ -43,6 +49,9 @@ def encrypt_cfb(data: bytes, key: bytes, iv: bytes) -> bytes:
 
 
 def decrypt_cfb(data: bytes, key: bytes, iv: bytes) -> bytes:
+    """Расшифровывает data в CFB-128 с исходными 16-байтовыми key и iv. Дополнение не
+    используется; неверные размеры ключа или IV вызывают ValueError.
+    """
     validate_key(key)
     validate_iv(iv)
 

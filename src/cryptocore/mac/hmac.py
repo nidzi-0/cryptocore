@@ -1,3 +1,7 @@
+"""HMAC-SHA256 на собственной реализации SHA-256 с оптимизацией повторных вычислений для
+PBKDF2.
+"""
+
 from cryptocore.hash.sha256 import (
     SHA256,
     process_block,
@@ -15,6 +19,9 @@ def xor_bytes(
     first: bytes,
     second: bytes,
 ) -> bytes:
+    """Возвращает побайтовый XOR двух последовательностей одинаковой длины; при
+    различной длине вызывает ValueError.
+    """
     if len(first) != len(second):
         raise ValueError(
             "Для XOR длины массивов "
@@ -31,6 +38,9 @@ def xor_bytes(
 def _hash_values_to_bytes(
     values: list[int],
 ) -> bytes:
+    """Преобразует 32-битные слова состояния SHA-256 в последовательность байтов
+    big-endian.
+    """
     return b"".join(
         value.to_bytes(
             4,
@@ -41,10 +51,17 @@ def _hash_values_to_bytes(
 
 
 class HMACSHA256:
+    """Вычисляет 32-байтовый HMAC-SHA256 с секретным ключом. Поддерживает потоковый
+    update и независимый digest_message. Для проверки MAC используйте сравнение с
+    постоянным временем.
+    """
     def __init__(
         self,
         key: bytes,
     ):
+        """Принимает ключ типа bytes, нормализует его и подготавливает внутреннее и
+        внешнее состояния SHA-256 с ipad и opad. Другой тип ключа вызывает TypeError.
+        """
         if not isinstance(
             key,
             bytes,
@@ -92,6 +109,9 @@ class HMACSHA256:
     def _process_key(
         key: bytes,
     ) -> bytes:
+        """Нормализует ключ до 64 байт по правилам HMAC: длинный ключ хеширует, короткий
+        дополняет нулями.
+        """
         if len(key) > BLOCK_SIZE:
             hasher = SHA256()
 
@@ -119,6 +139,9 @@ class HMACSHA256:
         | bytearray
         | memoryview,
     ) -> "HMACSHA256":
+        """Добавляет bytes, bytearray или memoryview к текущему сообщению и возвращает
+        self. При другом типе вызывает TypeError.
+        """
         if not isinstance(
             data,
             (
@@ -139,6 +162,9 @@ class HMACSHA256:
         return self
 
     def digest(self) -> bytes:
+        """Возвращает 32-байтовый MAC данных, переданных через update, не изменяя
+        текущее состояние.
+        """
         inner_digest = (
             self._inner_hash.digest()
         )
@@ -154,6 +180,7 @@ class HMACSHA256:
         return outer_hash.digest()
 
     def hexdigest(self) -> str:
+        """Возвращает MAC накопленного сообщения в виде 64 шестнадцатеричных символов."""
         return self.digest().hex()
 
     def digest_message(
@@ -162,6 +189,10 @@ class HMACSHA256:
         | bytearray
         | memoryview,
     ) -> bytes:
+        """Вычисляет 32-байтовый MAC отдельного сообщения независимо от update. Для
+        сообщений до 55 байт использует оптимизированное сжатие SHA-256. Допускает
+        bytes, bytearray и memoryview; иначе TypeError.
+        """
         if not isinstance(
             message,
             (
@@ -281,6 +312,9 @@ class HMACSHA256:
         | bytearray
         | memoryview,
     ) -> str:
+        """Вычисляет MAC отдельного байтового сообщения через digest_message и
+        возвращает hex-строку.
+        """
         return self.digest_message(
             message
         ).hex()

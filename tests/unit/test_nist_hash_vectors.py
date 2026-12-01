@@ -5,7 +5,7 @@ from cryptocore.hash.sha3_256 import SHA3_256
 
 
 VECTOR_DIR = (
-    Path(__file__).parent
+    Path(__file__).resolve().parents[1]
     / "vectors"
     / "nist"
 )

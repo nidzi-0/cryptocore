@@ -1,3 +1,7 @@
+"""Режим AES-128 CTR: шифрование счётчиков и XOR с данными, без дополнения и
+аутентификации.
+"""
+
 from Crypto.Cipher import AES
 
 from .cbc import xor_bytes, validate_iv
@@ -9,6 +13,9 @@ COUNTER_MODULUS = 1 << 128
 
 
 def increment_counter(counter: bytes) -> bytes:
+    """Увеличивает 16-байтовый счётчик big-endian по модулю 2**128 и возвращает новый блок.
+    Неверная длина вызывает ValueError.
+    """
     validate_iv(counter)
 
     # Преобразуем 16 байт в целое число.
@@ -34,6 +41,10 @@ def process_ctr(
     key: bytes,
     iv: bytes
 ) -> bytes:
+    """Применяет поток AES-CTR к data с 16-байтовыми key и iv. Операция одинакова для
+    шифрования и расшифрования. Вызывающий код обязан исключить повторение счётчиков с
+    одним ключом.
+    """
     validate_key(key)
     validate_iv(iv)
 
@@ -83,7 +94,10 @@ def encrypt_ctr(
     key: bytes,
     iv: bytes
 ) -> bytes:
-    """ Шифрует данные в режиме AES-128 CTR. """
+    """Шифрует data в AES-128 CTR с 16-байтовым ключом и начальным счётчиком iv. Возвращает
+    шифротекст той же длины. Не допускайте пересечения диапазонов счётчиков при одном
+    ключе.
+    """
     return process_ctr(data, key, iv)
 
 
@@ -92,5 +106,7 @@ def decrypt_ctr(
     key: bytes,
     iv: bytes
 ) -> bytes:
-    """ Расшифровывает данные в режиме AES-128 CTR. """
+    """Расшифровывает data в AES-128 CTR с исходными key и iv; возвращает открытый текст
+    без проверки подлинности.
+    """
     return process_ctr(data, key, iv)

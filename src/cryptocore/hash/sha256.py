@@ -1,3 +1,5 @@
+"""Потоковая реализация SHA-256 по FIPS 180-4 на Python, без hashlib."""
+
 import struct
 MASK_32 = 0xFFFFFFFF
 BLOCK_SIZE = 64
@@ -85,6 +87,9 @@ ROUND_CONSTANTS = [
 
 
 def right_rotate(value: int, amount: int) -> int:
+    """Циклически сдвигает 32-битное слово value вправо на amount бит (от 0 до 32),
+    возвращая 32-битный результат.
+    """
     value &= MASK_32
 
     return (
@@ -94,14 +99,23 @@ def right_rotate(value: int, amount: int) -> int:
 
 
 def choose(x: int, y: int, z: int) -> int:
+    """Вычисляет функцию Ch SHA-256: для каждого бита x выбирает соответствующий бит y
+    или z. Аргументы — 32-битные слова.
+    """
     return (x & y) ^ ((~x) & z)
 
 
 def majority(x: int, y: int, z: int) -> int:
+    """Вычисляет функцию Maj SHA-256: каждый бит результата равен большинству
+    соответствующих битов x, y и z.
+    """
     return (x & y) ^ (x & z) ^ (y & z)
 
 
 def big_sigma_0(value: int) -> int:
+    """Вычисляет большую сигма-функцию Sigma0 для 32-битного слова: XOR вращений на 2,
+    13 и 22 бита.
+    """
     return (
         right_rotate(value, 2)
         ^ right_rotate(value, 13)
@@ -110,6 +124,9 @@ def big_sigma_0(value: int) -> int:
 
 
 def big_sigma_1(value: int) -> int:
+    """Вычисляет большую сигма-функцию Sigma1 для 32-битного слова: XOR вращений на 6,
+    11 и 25 бит.
+    """
     return (
         right_rotate(value, 6)
         ^ right_rotate(value, 11)
@@ -118,6 +135,9 @@ def big_sigma_1(value: int) -> int:
 
 
 def small_sigma_0(value: int) -> int:
+    """Вычисляет малую сигма-функцию sigma0 расписания SHA-256: вращения на 7 и 18 бит и
+    логический сдвиг на 3 бита.
+    """
     return (
         right_rotate(value, 7)
         ^ right_rotate(value, 18)
@@ -126,6 +146,9 @@ def small_sigma_0(value: int) -> int:
 
 
 def small_sigma_1(value: int) -> int:
+    """Вычисляет малую сигма-функцию sigma1 расписания SHA-256: вращения на 17 и 19 бит
+    и логический сдвиг на 10 бит.
+    """
     return (
         right_rotate(value, 17)
         ^ right_rotate(value, 19)
@@ -137,6 +160,10 @@ def process_block(
     block: bytes,
     hash_values: list[int],
 ) -> list[int]:
+    """Выполняет 64 раунда сжатия SHA-256 для блока из 64 байт и восьми 32-битных слов
+    hash_values. Возвращает новый список состояния; при неверной длине блока вызывает
+    ValueError.
+    """
     if len(block) != BLOCK_SIZE:
         raise ValueError(
             "Блок SHA-256 должен иметь длину "
@@ -358,12 +385,20 @@ def process_block(
 
 
 class SHA256:
+    """Потоковый хешер SHA-256. Принимает данные частями через update и возвращает
+    32-байтовый digest без изменения текущего состояния. Не заменяет HMAC для
+    аутентификации.
+    """
     def __init__(self):
+        """Создаёт начальное состояние SHA-256, пустой буфер и счётчик длины сообщения."""
         self._hash_values = INITIAL_HASH_VALUES.copy()
         self._buffer = bytearray()
         self._message_length = 0
 
     def copy(self) -> "SHA256":
+        """Возвращает независимую копию состояния, буфера и счётчика длины.
+        Используется, в частности, при вычислении HMAC.
+        """
         copied = SHA256.__new__(
             SHA256
         )
@@ -386,6 +421,9 @@ class SHA256:
         self,
         data: bytes | bytearray | memoryview,
     ) -> "SHA256":
+        """Добавляет data типа bytes, bytearray или memoryview, обрабатывая полные блоки
+        по 64 байта. Возвращает self; при другом типе вызывает TypeError.
+        """
         if not isinstance(
             data,
             (bytes, bytearray, memoryview),
@@ -414,6 +452,9 @@ class SHA256:
         return self
 
     def _final_hash_values(self) -> list[int]:
+        """Дополняет копию оставшихся данных по правилам SHA-256 с 64-битным полем длины
+        и вычисляет итоговые слова состояния, не изменяя исходный объект.
+        """
         hash_values = self._hash_values.copy()
 
         remaining_data = bytes(self._buffer)
@@ -459,6 +500,9 @@ class SHA256:
         return hash_values
 
     def digest(self) -> bytes:
+        """Возвращает 32-байтовый дайджест накопленных данных в порядке big-endian.
+        Повторный вызов не изменяет состояние.
+        """
         hash_values = self._final_hash_values()
 
         return b"".join(
@@ -470,6 +514,9 @@ class SHA256:
         )
 
     def hexdigest(self) -> str:
+        """Возвращает дайджест накопленных данных как строку из 64 шестнадцатеричных
+        символов.
+        """
         return self.digest().hex()
 
     @classmethod
@@ -477,6 +524,9 @@ class SHA256:
         cls,
         data: bytes | bytearray | memoryview,
     ) -> str:
+        """Вычисляет SHA-256 для полного байтового сообщения data через новый объект и
+        возвращает 64-символьную hex-строку.
+        """
         sha256 = cls()
         sha256.update(data)
 

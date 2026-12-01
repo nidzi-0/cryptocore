@@ -1,3 +1,7 @@
+"""Контекстное разделение ключей через HMAC-SHA256 со счётчиком. Это учебная схема
+иерархии ключей, а не HKDF по RFC 5869.
+"""
+
 from cryptocore.mac.hmac import HMACSHA256
 
 
@@ -9,6 +13,7 @@ def _hmac_sha256(
     key: bytes,
     message: bytes,
 ) -> bytes:
+    """Вычисляет 32-байтовый HMAC-SHA256 сообщения message с ключом key."""
     hmac = HMACSHA256(
         key
     )
@@ -27,6 +32,12 @@ def derive_key(
 ) -> bytes:
 
 
+    """Получает length байт из master_key типа bytes, вычисляя HMAC от UTF-8 контекста и
+    4-байтового счётчика big-endian начиная с 1. Контекст должен быть непустой
+    строкой, длина — положительным целым числом в пределах счётчика. Неверные типы
+    вызывают TypeError, неверные значения — ValueError. Используйте разные контексты
+    для разных назначений ключей.
+    """
     if not isinstance(
         master_key,
         bytes,

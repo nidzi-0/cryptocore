@@ -1,3 +1,7 @@
+"""Основная точка входа CryptoCore: маршрутизация команд AES, dgst и derive, обработка
+файлов и ошибок.
+"""
+
 import sys
 
 from .digest import digest_main
@@ -84,6 +88,9 @@ def get_default_output_name(
     input_file: str,
     encrypt: bool,
 ) -> str:
+    """Возвращает имя выходного файла: input_file с суффиксом .enc при шифровании или
+    .dec при расшифровании.
+    """
     if encrypt:
         return (
             input_file
@@ -99,6 +106,9 @@ def get_default_output_name(
 def get_weak_key_reason(
     key: bytes,
 ) -> str | None:
+    """Возвращает описание известного слабого шаблона AES-ключа или None. Проверяет
+    повторяющийся байт и две заданные последовательности; не измеряет энтропию ключа.
+    """
     if len(set(key)) == 1:
         return (
             "ключ состоит из одного "
@@ -129,6 +139,9 @@ def get_weak_key_reason(
 def warn_if_weak_key(
     key: bytes,
 ) -> None:
+    """Печатает предупреждение в stderr для распознанного слабого шаблона ключа; не
+    запрещает его использование.
+    """
     reason = get_weak_key_reason(
         key
     )
@@ -144,6 +157,10 @@ def warn_if_weak_key(
 def get_encryption_key(
     key_string: str | None,
 ) -> tuple[bytes, bool]:
+    """Разбирает указанный hex-ключ или генерирует 16 случайных байт. Возвращает пару
+    (key, generated), где generated сообщает об автоматической генерации.
+    Некорректный ключ вызывает ValueError.
+    """
     if key_string is not None:
         return (
             parse_key(
@@ -171,6 +188,11 @@ def encrypt_data(
     bytes,
     bytes | None,
 ]:
+    """Шифрует data с 16-байтовым ключом в выбранном режиме. Возвращает (result,
+    iv_or_nonce): ECB — шифротекст и None; CBC, CFB, OFB, CTR — IV || ciphertext и
+    IV; GCM — nonce || ciphertext || tag и nonce. AAD применяется только в GCM.
+    Неизвестный режим вызывает KeyError.
+    """
     if mode == "ecb":
         encrypted = encrypt_ecb(
             data=data,
@@ -240,6 +262,12 @@ def decrypt_data(
     nonce_string: str | None = None,
     aad: bytes = b"",
 ) -> bytes:
+    """Расшифровывает data с ключом AES-128. Для CBC, CFB, OFB, CTR читает IV из
+    префикса или iv_string; для GCM читает nonce из префикса либо nonce_string
+    (iv_string — псевдоним), а 16-байтовый тег из конца данных. Явный IV или nonce
+    означает отсутствие соответствующего префикса. При неверном теге вызывает
+    AuthenticationError до возврата открытого текста.
+    """
     if mode == "ecb":
         return decrypt_ecb(
             data=data,
@@ -336,6 +364,12 @@ def decrypt_data(
 
 
 def main() -> int:
+    """Обрабатывает аргументы sys.argv, выполняет выбранную операцию и записывает
+    результат. Возвращает 0 при успехе и 1 при обработанных ошибках; argparse может
+    завершить процесс с кодом 2. Автоматически созданный AES-ключ выводится в stdout,
+    поэтому вывод необходимо защищать. При ошибке аутентификации GCM запись
+    результата не выполняется.
+    """
     if (
         len(sys.argv) > 1
         and sys.argv[1] == "dgst"

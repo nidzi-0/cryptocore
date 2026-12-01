@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68.0"]
+requires = ["setuptools==68.2.0"]
 build-backend = "setuptools.build_meta"
 
 
@@ -10,7 +10,7 @@ description = "Educational cryptographic CLI with AES-128 modes, AES-GCM, AEAD, 
 requires-python = ">=3.10"
 
 dependencies = [
-    "pycryptodome>=3.20.0"
+"pycryptodome==3.23.0"
 ]
 
 

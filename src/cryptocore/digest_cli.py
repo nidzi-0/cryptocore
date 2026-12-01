@@ -1,3 +1,7 @@
+"""Парсер команды dgst: выбор алгоритма хеширования, входного потока, HMAC и проверки
+тега.
+"""
+
 import argparse
 
 
@@ -8,6 +12,9 @@ SUPPORTED_HASH_ALGORITHMS = [
 
 
 def create_digest_parser() -> argparse.ArgumentParser:
+    """Создаёт ArgumentParser для команды dgst с параметрами algorithm, input, output,
+    hmac, key и verify.
+    """
     parser = argparse.ArgumentParser(
         prog="cryptocore dgst",
         description=(
@@ -75,6 +82,9 @@ def create_digest_parser() -> argparse.ArgumentParser:
 
 
 def get_digest_arguments(argv=None):
+    """Разбирает argv и возвращает Namespace. HMAC требует SHA-256 и ключ; key и verify
+    без HMAC запрещены. Ошибки аргументов приводят к SystemExit.
+    """
     parser = create_digest_parser()
 
     args = parser.parse_args(argv)

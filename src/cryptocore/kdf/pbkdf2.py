@@ -1,3 +1,7 @@
+"""PBKDF2-HMAC-SHA256 для получения ключей из паролей; используется собственная
+реализация HMAC.
+"""
+
 from cryptocore.mac.hmac import (
     HMACSHA256,
 )
@@ -13,6 +17,12 @@ def pbkdf2_hmac_sha256(
     iterations: int = 100_000,
     dklen: int = 32,
 ) -> bytes:
+    """Получает dklen байт ключевого материала из password (bytes или UTF-8 строка),
+    salt (bytes) и положительного числа iterations. Неверные типы вызывают TypeError,
+    неположительные или чрезмерные размеры — ValueError. Используйте уникальную
+    случайную соль и обоснованное число итераций. Реализация на Python медленная и не
+    гарантирует очистку секретов из памяти.
+    """
     if isinstance(
         password,
         str,

@@ -1,3 +1,7 @@
+"""Команда derive для получения ключей из пароля с помощью собственной реализации
+PBKDF2-HMAC-SHA256.
+"""
+
 import argparse
 import sys
 
@@ -12,6 +16,9 @@ SALT_SIZE = 16
 
 
 def create_derive_parser() -> argparse.ArgumentParser:
+    """Создаёт ArgumentParser для derive. По умолчанию используется 100000 итераций,
+    32-байтовый результат и случайная соль при отсутствии --salt.
+    """
     parser = argparse.ArgumentParser(
         prog="cryptocore derive",
         description=(
@@ -84,6 +91,9 @@ def create_derive_parser() -> argparse.ArgumentParser:
 def parse_salt(
     salt_string: str | None,
 ) -> bytes:
+    """Декодирует непустую hex-соль или генерирует 16 случайных байт при None.
+    Некорректный hex или пустая соль вызывают ValueError.
+    """
     if salt_string is None:
         return generate_random_bytes(
             SALT_SIZE
@@ -111,6 +121,11 @@ def parse_salt(
 def derive_main(
     argv=None,
 ) -> int:
+    """Разбирает argv, проверяет положительные iterations и length, получает ключ PBKDF2
+    и выводит hex-ключ и соль в stdout. При --output записывает также сырые байты
+    ключа в файл. Возвращает 0 при успехе или 1 при обработанных ошибках; неверные
+    аргументы могут вызвать SystemExit. Пароль в CLI и вывод ключа требуют защиты.
+    """
     parser = create_derive_parser()
 
     args = parser.parse_args(
@@ -134,12 +149,17 @@ def derive_main(
             args.salt
         )
 
-        derived_key = pbkdf2_hmac_sha256(
-            password=args.password,
-            salt=salt,
-            iterations=args.iterations,
-            dklen=args.length,
-        )
+        try:
+            derived_key = pbkdf2_hmac_sha256(
+                password=args.password,
+                salt=salt,
+                iterations=args.iterations,
+                dklen=args.length,
+            )
+        finally:
+            # Удаляем ссылку на пароль после вычисления ключа,
+            # в том числе при возникновении исключения.
+            args.password = None
 
         print(
             f"{derived_key.hex()} "
@@ -168,3 +188,5 @@ def derive_main(
         )
 
         return 1
+    finally:
+        args.password = None
